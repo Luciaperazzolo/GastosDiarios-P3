@@ -98,11 +98,17 @@ Activamos el modo avión y registramos "Prueba Offline 1" por $1.500.
 
 **Resultado:** El gasto apareció en el listado aunque el dispositivo no tenía Internet.
 
+<img src="capturas/rn_prueba1_offline_listado.jpeg" alt="Prueba 1: gasto creado sin conexión" width="250">
+
 ### Prueba 2: recuperar la conexión
 
 Desactivamos el modo avión y recuperamos la conexión Wi-Fi.
 
 **Resultado:** El gasto se sincronizó correctamente y apareció en Firebase Console.
+
+<img src="capturas/rn_prueba2_online_listado.jpeg" alt="Prueba 2: listado con conexión" width="250">
+
+![Prueba 2: documento en Firebase Console](capturas/rn_prueba2_firestore.jpeg)
 
 ### Prueba 3: cerrar la aplicación con un gasto pendiente
 
@@ -112,6 +118,8 @@ Después recuperamos Internet y volvimos a abrir la aplicación.
 
 **Resultado:** El gasto no se conservó y tampoco apareció en Firestore.
 
+<img src="capturas/rn_prueba3_antes_de_cerrar.jpeg" alt="Prueba 3: antes de cerrar la app" width="250"> <img src="capturas/rn_prueba3_despues_de_abrir.jpeg" alt="Prueba 3: después de volver a abrir la app" width="250">
+
 En nuestra implementación, Firestore utiliza una caché en memoria en React Native, por lo que los cambios pendientes pueden perderse al cerrar la aplicación antes de sincronizarlos.
 
 ### Prueba 4: iniciar sin conexión
@@ -119,6 +127,8 @@ En nuestra implementación, Firestore utiliza una caché en memoria en React Nat
 Cerramos Expo Go y tratamos de abrir ExpenseTracker con el modo avión activado.
 
 **Resultado:** Apareció el mensaje "Something went wrong" y no pudimos completar la prueba.
+
+<img src="capturas/rn_prueba4_inicio_offline.jpeg" alt="Prueba 4: abrir sin conexión" width="250">
 
 El inconveniente probablemente estuvo relacionado con el servidor de desarrollo Metro. Por lo tanto, esta prueba no permite determinar si Firestore podía recuperar los gastos al iniciar sin conexión.
 
@@ -213,8 +223,6 @@ Los interruptores almacenan las preferencias, pero no activan notificaciones rea
 ## 9. Evidencias y limitaciones
 
 Las capturas de las pruebas se organizan en la carpeta `capturas` de cada proyecto.
-
-Quedaron pendientes algunas capturas de pantalla por inconvenientes con la herramienta de recortes de Windows.
 
 También queda pendiente realizar una prueba offline de la versión publicada de la PWA.
 
