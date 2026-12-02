@@ -25,8 +25,10 @@ const AJUSTES_INICIALES = {
   modoOscuro: false,
 };
 
-// Cada persona usuaria (anónima) guarda sus gastos en users/{uid}/expenses.
-const getGastosRef = (uid) => collection(db, 'users', uid, 'expenses');
+// Colección de Firestore compartida con la PWA.
+// Usamos la misma colección en ambas apps para que los gastos
+// se sincronicen entre ellas (US #5). Ver PERSISTENCIA.md, 11.3.
+const gastosRef = collection(db, 'expenses');
 
 export function ExpensesProvider({ children }) {
   const [expenses, setExpenses] = useState([]);
@@ -42,7 +44,13 @@ export function ExpensesProvider({ children }) {
   // Identificador del usuario anónimo de Firebase Authentication.
   const [uid, setUid] = useState(null);
 
-  // La aplicación estará lista cuando ambas cargas terminen.
+  // La hidratación consiste en recuperar los datos guardados
+  // al iniciar la aplicación.
+  //
+  // isLoaded indica que los ajustes de AsyncStorage y los
+  // gastos de Firestore terminaron de cargarse sin errores.
+  // Mientras sea false, la aplicación debe esperar a que
+  // los datos estén disponibles antes de mostrarlos.
   const isLoaded =
     settingsLoaded && firestoreLoaded && !errorCarga;
 
@@ -61,12 +69,10 @@ export function ExpensesProvider({ children }) {
         return;
       }
 
+      // Los gastos no dependen del usuario, por eso un error
+      // de sesión no bloquea la aplicación.
       signInAnonymously(auth).catch((error) => {
         console.error('Error al iniciar sesión anónima:', error);
-
-        if (activo) {
-          setErrorCarga('No se pudo iniciar la sesión.');
-        }
       });
     });
 
@@ -88,23 +94,30 @@ export function ExpensesProvider({ children }) {
           SETTINGS_STORAGE_KEY
         );
 
-        const ajustesGuardados = ajustesJSON
-          ? JSON.parse(ajustesJSON)
-          : AJUSTES_INICIALES;
+        let ajustesGuardados = {};
 
-        if (
-          !ajustesGuardados ||
-          typeof ajustesGuardados.notificaciones !== 'boolean' ||
-          typeof ajustesGuardados.modoOscuro !== 'boolean'
-        ) {
-          throw new Error('Los ajustes guardados no son válidos.');
+        if (ajustesJSON) {
+          try {
+            ajustesGuardados = JSON.parse(ajustesJSON) ?? {};
+          } catch {
+            ajustesGuardados = {};
+          }
         }
 
         if (!activo) return;
 
+        // Conservamos los ajustes válidos y recuperamos
+        // los valores iniciales cuando faltan o son inválidos.
         setSettings({
-          notificaciones: ajustesGuardados.notificaciones,
-          modoOscuro: ajustesGuardados.modoOscuro,
+          notificaciones:
+            typeof ajustesGuardados.notificaciones === 'boolean'
+              ? ajustesGuardados.notificaciones
+              : AJUSTES_INICIALES.notificaciones,
+
+          modoOscuro:
+            typeof ajustesGuardados.modoOscuro === 'boolean'
+              ? ajustesGuardados.modoOscuro
+              : AJUSTES_INICIALES.modoOscuro,
         });
 
         setSettingsLoaded(true);
@@ -128,14 +141,11 @@ export function ExpensesProvider({ children }) {
   // 2. ESCUCHAR LOS GASTOS DESDE FIRESTORE
   // --------------------------------------------------
   useEffect(() => {
-    // Sin sesión todavía no sabemos qué colección leer.
-    if (!uid) return;
-
     let activo = true;
 
     // Ordenamos los gastos desde el más reciente.
     const consultaGastos = query(
-      getGastosRef(uid),
+      gastosRef,
       orderBy('createdAt', 'desc')
     );
 
@@ -195,13 +205,15 @@ export function ExpensesProvider({ children }) {
       activo = false;
       cancelarSuscripcion();
     };
-  }, [uid, intentoCarga]);
+  }, [intentoCarga]);
 
   // --------------------------------------------------
   // 3. GUARDAR LOS AJUSTES EN ASYNCSTORAGE
   // --------------------------------------------------
   useEffect(() => {
-    // No guardamos hasta terminar la hidratación.
+    // Esperamos a que termine la hidratación de los ajustes
+    // para evitar sobrescribir los datos guardados en
+    // AsyncStorage con los valores iniciales de la aplicación.
     if (!settingsLoaded) return;
 
     async function guardarAjustes() {
@@ -227,8 +239,6 @@ export function ExpensesProvider({ children }) {
   // 4. AGREGAR UN GASTO EN FIRESTORE
   // --------------------------------------------------
   const addExpense = (data) => {
-    if (!uid) return;
-
     const nuevoGasto = {
       title: data.descripcion,
       amount: data.monto,
@@ -240,7 +250,7 @@ export function ExpensesProvider({ children }) {
     // Firestore genera el ID automáticamente.
     // No esperamos la respuesta del servidor para cerrar
     // el formulario, ya que puede no haber conexión.
-    addDoc(getGastosRef(uid), nuevoGasto).catch((error) => {
+    addDoc(gastosRef, nuevoGasto).catch((error) => {
       console.error('Error al agregar gasto:', error);
 
       Alert.alert(
@@ -254,9 +264,7 @@ export function ExpensesProvider({ children }) {
   // 5. ELIMINAR UN GASTO DE FIRESTORE
   // --------------------------------------------------
   const removeExpense = (id) => {
-    if (!uid) return;
-
-    const gastoRef = doc(db, 'users', uid, 'expenses', id);
+    const gastoRef = doc(db, 'expenses', id);
 
     deleteDoc(gastoRef).catch((error) => {
       console.error('Error al eliminar gasto:', error);
@@ -272,9 +280,7 @@ export function ExpensesProvider({ children }) {
   // 5.1 EDITAR UN GASTO EN FIRESTORE
   // --------------------------------------------------
   const updateExpense = (id, data) => {
-    if (!uid) return;
-
-    const gastoRef = doc(db, 'users', uid, 'expenses', id);
+    const gastoRef = doc(db, 'expenses', id);
 
     // Solo se modifican estos campos: createdAt no cambia.
     // Igual que al agregar, no esperamos al servidor para

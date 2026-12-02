@@ -35,6 +35,31 @@ En React Native, AsyncStorage recupera los ajustes de forma asíncrona. En la PW
 
 Los gastos se obtienen desde Firestore utilizando `onSnapshot()`, que escucha los cambios de la colección en tiempo real.
 
+### Error común al guardar antes de la hidratación
+
+Un error común es guardar los datos antes de que termine la hidratación. Esto puede provocar que los valores iniciales de la aplicación sobrescriban los datos que estaban guardados anteriormente.
+
+Por ejemplo, si el usuario tenía las notificaciones activadas y la aplicación inicia con el valor false, podría guardar ese valor antes de recuperar la configuración anterior.
+
+Para evitar este problema utilizamos settingsLoaded, que impide guardar los ajustes en AsyncStorage hasta que termine su carga. También utilizamos isLoaded para indicar que los ajustes y los gastos terminaron de cargarse sin errores.
+
+### Diferencia entre AsyncStorage y localStorage
+
+AsyncStorage es asíncrono, por lo que no podemos
+recuperar directamente los datos guardados al
+inicializar useState. Necesitamos utilizar useEffect
+y await para esperar el resultado y actualizar
+el estado una vez recuperados los datos.
+
+En cambio, localStorage es síncrono, por lo que
+podemos recuperar los datos inmediatamente al
+inicializar useState, sin necesidad de esperar
+una promesa.
+
+Por esta razón, en React Native necesitamos
+controlar cuándo finaliza la hidratación de los
+ajustes antes de permitir su guardado.
+
 ## 4. Conexión con Cloud Firestore
 
 Creamos un proyecto Firebase llamado ExpenseTracker y una colección denominada `expenses`.
@@ -151,6 +176,26 @@ En React Native, el gasto pendiente se perdió después de cerrar Expo Go.
 
 En cambio, en la PWA el gasto pendiente se conservó gracias a la persistencia configurada mediante IndexedDB y pudo sincronizarse posteriormente.
 
+### Explicación de la prueba 3
+
+En React Native, cuando registramos un gasto sin
+conexión a Internet, este queda almacenado
+temporalmente en la memoria. Al cerrar completamente
+Expo Go, esa memoria se pierde y el gasto no llega
+a sincronizarse con Firestore.
+
+En cambio, la PWA utiliza IndexedDB, que permite
+conservar los datos incluso después de cerrar
+el navegador.
+
+Por eso, al volver a abrir la PWA y recuperar
+la conexión a Internet, el gasto pendiente
+se sincroniza automáticamente con Firestore.
+
+La diferencia principal es que nuestra implementación
+de React Native utiliza una caché en memoria,
+mientras que la PWA utiliza una caché persistente.
+
 ## 8. Persistencia de ajustes
 
 En ambas aplicaciones implementamos las preferencias `notificaciones` y `modoOscuro`.
@@ -207,9 +252,11 @@ Instalamos `@react-native-community/netinfo` y creamos el componente `AvisoSinCo
 
 Inicializamos Firebase Authentication en `firebase.js` con `initializeAuth` y `getReactNativePersistence(AsyncStorage)`, para que la sesión se conserve al cerrar la app. En el Context, `onAuthStateChanged` recupera la sesión guardada y, si no existe, llama a `signInAnonymously()`. Al reabrir la app se mantiene el mismo usuario.
 
-Los gastos pasaron a guardarse en `users/{uid}/expenses`. El listado espera a tener el `uid` antes de suscribirse con `onSnapshot()`, y el alta, la baja y la edición usan la misma ruta.
+**Gastos por usuario: lo implementamos y luego lo revertimos.** En el commit `0eb5e97` los gastos pasaron a guardarse en `users/{uid}/expenses`: el listado esperaba a tener el `uid` antes de suscribirse con `onSnapshot()`, y el alta, la baja y la edición usaban la misma ruta.
 
-**Limitación:** la primera vez que se abre la app hace falta conexión para crear la sesión anónima. Después, la sesión guardada permite abrirla sin conexión.
+Al integrar el Sprint vimos que eso rompía la US #5, que es obligatoria: la PWA sigue usando la colección `expenses`, así que las dos apps dejaban de compartir gastos y no se cumplía la equivalencia entre implementaciones ("misma colección y mismo comportamiento"). Por eso decidimos volver a la colección compartida `expenses`.
+
+Hoy la app mantiene el inicio de sesión anónimo y su persistencia, pero los gastos se leen y escriben en `expenses`, igual que en la PWA. Como los gastos ya no dependen del usuario, un error al crear la sesión (por ejemplo, la primera vez sin conexión) solo se registra en consola y no bloquea la aplicación.
 
 **Reglas de Firestore propuestas.** Para que cada persona solo pueda leer y escribir sus propios gastos:
 
@@ -224,9 +271,9 @@ service cloud.firestore {
 }
 ```
 
-No las publicamos. Hoy el proyecto usa reglas de modo de prueba (válidas hasta el 25/12/2026) y publicarlas dejaría a la PWA sin acceso a la colección `expenses`, que sigue usando.
+No las publicamos. Hoy el proyecto usa reglas de modo de prueba (válidas hasta el 25/12/2026) y publicarlas dejaría a ambas apps sin acceso a la colección `expenses`.
 
-**Consecuencia: las apps ya no comparten gastos.** Cada aplicación tiene su propio usuario anónimo, con un `uid` distinto, por lo que cada una ve solo sus datos. Los gastos que ya estaban en la colección `expenses` no se muestran en la app móvil porque no los migramos.
+**Por qué los gastos por usuario no sirven con sesiones anónimas.** Cada aplicación tiene su propio usuario anónimo, con un `uid` distinto, así que cada una vería solo sus propios datos y las apps dejarían de compartir gastos. Además, los gastos que ya estaban en `expenses` no se verían, porque habría que migrarlos.
 
 **Cómo lo resolveríamos:**
 
