@@ -1,5 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore } from 'firebase/firestore';
 import { getAuth, initializeAuth, getReactNativePersistence } from 'firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -18,8 +18,24 @@ const app = getApps().length
   ? getApp()
   : initializeApp(firebaseConfig);
 
-// Conectamos la aplicación con Cloud Firestore
-export const db = getFirestore(app);
+// Conectamos la aplicación con Cloud Firestore.
+// En Android, la conexión por streaming de Firestore (WebChannel)
+// fallaba con "transport errored" y la app no recibía los gastos.
+// Forzamos long polling, una forma de conexión más compatible
+// con React Native. La caché sigue siendo en memoria.
+let dbInstancia;
+
+try {
+  dbInstancia = initializeFirestore(app, {
+    experimentalForceLongPolling: true,
+  });
+} catch (error) {
+  // initializeFirestore falla si ya se inicializó (por ejemplo, al
+  // recargar la app en desarrollo): en ese caso se reutiliza.
+  dbInstancia = getFirestore(app);
+}
+
+export const db = dbInstancia;
 
 // Autenticación de Firebase. La sesión se guarda en AsyncStorage
 // para que la misma persona anónima se recupere al reabrir la app.
