@@ -4,11 +4,12 @@ import Encabezado from '../components/Encabezado';
 import Boton from '../components/Boton';
 import { RUTAS } from '../navigation/rutas';
 import { useExpenses } from '../context/ExpensesContext';
+import { calcularTotal, formatearMonto } from '../utils/formato';
 
 // Pantalla de bienvenida: ahora es una pantalla real del TabNavigator.
 export default function PantallaInicio({ navigation }) {
   const { expenses } = useExpenses();
-  const totalGastos = expenses.reduce((total, gasto) => total + gasto.monto, 0);
+  const totalGastos = calcularTotal(expenses);
   return (
     <SafeAreaView edges={['top']} style={styles.container}>
       <View style={styles.card}>
@@ -44,7 +45,7 @@ export default function PantallaInicio({ navigation }) {
             <View style={styles.dato}>
               <Text style={styles.etiquetaDato}>Total registrado</Text>
               <Text style={styles.valorDato}>
-                ${totalGastos.toLocaleString('es-AR')}
+                {formatearMonto(totalGastos)}
               </Text>
             </View>
             <View style={styles.dato}>

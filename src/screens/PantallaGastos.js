@@ -5,11 +5,12 @@ import Encabezado from '../components/Encabezado';
 import { RUTAS } from '../navigation/rutas';
 import { useExpenses } from '../context/ExpensesContext';
 import { getCategory } from '../data/categories';
+import { calcularTotal, formatearMonto } from '../utils/formato';
 
 // User Story #6: esta pantalla se muestra a través del TabNavigator.
 export default function PantallaGastos({ navigation }) {
   const { expenses } = useExpenses();
-  const totalGastos = expenses.reduce((total, gasto) => total + gasto.monto, 0);
+  const totalGastos = calcularTotal(expenses);
   return (
     <SafeAreaView edges={['top']} style={styles.contenedor}>
       <Encabezado
@@ -59,7 +60,7 @@ export default function PantallaGastos({ navigation }) {
       </View>
 
       <Text style={[styles.montoGasto, { color: estiloCategoria.color }]}>
-        ${item.monto.toLocaleString('es-AR')}
+        {formatearMonto(item.monto)}
       </Text>
     </Pressable>
     );
@@ -69,7 +70,7 @@ export default function PantallaGastos({ navigation }) {
       <View style={styles.tarjetaTotal}>
         <Text style={styles.textoTotal}>Total de gastos</Text>
           <Text style={styles.montoTotal}>
-          ${totalGastos.toLocaleString('es-AR')}
+          {formatearMonto(totalGastos)}
         </Text>
       </View>
 

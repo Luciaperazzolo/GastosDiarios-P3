@@ -2,19 +2,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import Encabezado from '../components/Encabezado';
 import { useExpenses } from '../context/ExpensesContext';
 import { RUTAS } from '../navigation/rutas';
-
-// Convierte la fecha ISO del gasto a un texto legible en español.
-function formatearFecha(fecha) {
-  if (!fecha) return 'Sin fecha';
-  const valor = new Date(fecha);
-  return Number.isNaN(valor.getTime())
-    ? fecha
-    : valor.toLocaleDateString('es-AR', {
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric',
-      });
-}
+import { formatearFecha, formatearMonto } from '../utils/formato';
 
 // Muestra el detalle de un gasto: recibe solo el id y lo busca en el Context.
 export default function PantallaDetalleGasto({ route, navigation }) {
@@ -54,7 +42,7 @@ export default function PantallaDetalleGasto({ route, navigation }) {
   return (
     <View style={styles.contenedor}>
       <Encabezado titulo={gasto.descripcion} />
-      <Text style={styles.monto}>${gasto.monto.toLocaleString('es-AR')}</Text>
+      <Text style={styles.monto}>{formatearMonto(gasto.monto)}</Text>
       <Text style={styles.fecha}>{formatearFecha(gasto.fecha)}</Text>
       <Text style={styles.notas}>{gasto.notas || 'Sin notas adicionales.'}</Text>
       <Pressable
