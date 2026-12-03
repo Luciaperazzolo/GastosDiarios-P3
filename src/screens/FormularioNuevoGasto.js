@@ -1,9 +1,21 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, TextInput, View, Pressable } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Boton from '../components/Boton';
 import Encabezado from '../components/Encabezado';
 import { useExpenses } from '../context/ExpensesContext';
 import { CATEGORIES, DEFAULT_CATEGORY } from '../data/categories';
+import { useComprobante } from '../hooks/useComprobante';
 
 // El StackNavigator proporciona el objeto navigation directamente.
 export default function FormularioNuevoGasto({ navigation, route }) {
@@ -24,6 +36,17 @@ const { expenses, addExpense, updateExpense } = useExpenses();
     gastoEditado?.categoria ?? DEFAULT_CATEGORY
   );
   const [notas, setNotas] = useState(gastoEditado?.notas ?? '');
+
+  // Foto del comprobante (US #3). La cámara, la galería y los
+  // permisos se manejan en el hook, no en la pantalla.
+  const {
+    comprobante,
+    procesando,
+    fotografiar,
+    elegirDeGaleria,
+    volverATomar,
+    quitar,
+  } = useComprobante();
 
   const guardarGasto = () => {
     if (!nombre.trim() || !monto.trim()) {
@@ -53,6 +76,10 @@ const { expenses, addExpense, updateExpense } = useExpenses();
 
   return (
     <SafeAreaView edges={['bottom']} style={styles.contenedor}>
+      <ScrollView
+        contentContainerStyle={styles.contenido}
+        keyboardShouldPersistTaps="handled"
+      >
        <Encabezado titulo={idEdicion ? 'Editar gasto' : 'Nuevo gasto'} />
 
       <Text style={styles.etiqueta}>Nombre del gasto</Text>
@@ -103,6 +130,56 @@ const { expenses, addExpense, updateExpense } = useExpenses();
         ))}
       </View>
 
+      {/* El comprobante solo se agrega al crear un gasto. */}
+      {!idEdicion && (
+        <View style={styles.seccionComprobante}>
+          <Text style={styles.etiqueta}>Comprobante (opcional)</Text>
+
+          {procesando ? (
+            <View style={styles.procesando}>
+              <ActivityIndicator color="#2563EB" />
+              <Text style={styles.textoProcesando}>Optimizando imagen…</Text>
+            </View>
+          ) : comprobante ? (
+            <>
+              <Image
+                source={{ uri: comprobante.uri }}
+                style={styles.vistaPrevia}
+                resizeMode="contain"
+                accessibilityLabel="Vista previa del comprobante"
+              />
+              <View style={styles.filaBotones}>
+                <Boton
+                  titulo={comprobante.origen === 'galeria' ? 'Elegir otra' : 'Volver a tomar'}
+                  variante="secundario"
+                  onPress={volverATomar}
+                  estilo={styles.botonMitad}
+                />
+                <Boton
+                  titulo="Quitar"
+                  variante="secundario"
+                  onPress={quitar}
+                  estilo={styles.botonMitad}
+                />
+              </View>
+            </>
+          ) : (
+            <>
+              <Boton
+                titulo="📷 Fotografiar comprobante"
+                variante="secundario"
+                onPress={fotografiar}
+              />
+              <Boton
+                titulo="Elegir de la galería"
+                variante="enlace"
+                onPress={elegirDeGaleria}
+              />
+            </>
+          )}
+        </View>
+      )}
+
       <Pressable style={styles.botonGuardar} onPress={guardarGasto} accessibilityRole="button">
         <Text style={styles.textoBoton}>
           {idEdicion ? 'Guardar cambios' : 'Guardar'}
@@ -116,6 +193,7 @@ const { expenses, addExpense, updateExpense } = useExpenses();
       >
         <Text style={styles.textoBotonVolver}>Volver</Text>
       </Pressable>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -124,6 +202,10 @@ const styles = StyleSheet.create({
   contenedor: {
     flex: 1,
     backgroundColor: '#F3F4F6',
+  },
+  // El padding y el centrado pasan al contenido del ScrollView.
+  contenido: {
+    flexGrow: 1,
     padding: 24,
     justifyContent: 'center',
   },
@@ -154,6 +236,24 @@ const styles = StyleSheet.create({
   categoriaSeleccionada: { backgroundColor: '#2563EB', borderColor: '#2563EB' },
   textoCategoria: { color: '#374151', fontSize: 14 },
   textoCategoriaSeleccionada: { color: '#FFFFFF', fontWeight: '600' },
+  seccionComprobante: { marginBottom: 28 },
+  procesando: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    padding: 16,
+  },
+  textoProcesando: { color: '#374151', fontSize: 15 },
+  vistaPrevia: {
+    width: '100%',
+    height: 220,
+    borderRadius: 10,
+    backgroundColor: '#E5E7EB',
+    marginBottom: 12,
+  },
+  filaBotones: { flexDirection: 'row', gap: 12 },
+  botonMitad: { flex: 1, width: 'auto' },
   botonGuardar: {
     backgroundColor: '#2563EB',
     padding: 16,
