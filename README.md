@@ -68,3 +68,7 @@ Sin esta protección, el efecto de guardado puede escribir el arreglo vacío ini
 - Realizar con datos de prueba el experimento de quitar la protección de isLoaded y registrar el resultado.
 
 Estas pruebas todavía no se realizaron.
+
+## Sprint 4 - Cloudinary (#per-s4-us2)
+
+Ver [CLOUDINARY.md](CLOUDINARY.md) para configurar el preset unsigned, las variables de entorno y ejecutar las pruebas del servicio de carga de comprobantes.

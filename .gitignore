@@ -44,3 +44,7 @@ yarn-error.*
 .env
 .env.local
 .env.*.local
+
+# Configuracion local (Firebase y Cloudinary)
+.env.*
+!.env.example
