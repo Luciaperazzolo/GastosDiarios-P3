@@ -17,6 +17,13 @@ import { db } from './firebase';
 const COLECCION_GASTOS = 'expenses';
 const gastosRef = collection(db, COLECCION_GASTOS);
 
+// Solo se persiste una URL HTTPS, nunca una imagen local o base64.
+function normalizarReceiptUrl(valor) {
+  return typeof valor === 'string' && valor.trim().startsWith('https://')
+    ? valor.trim()
+    : null;
+}
+
 // Convertimos un documento de Firestore a los nombres
 // que ya utilizan nuestras pantallas.
 function convertirDocumento(documento) {
@@ -32,6 +39,7 @@ function convertirDocumento(documento) {
     monto: datos.amount ?? 0,
     categoria: datos.category ?? 'Otros',
     notas: datos.notes ?? '',
+    receiptUrl: normalizarReceiptUrl(datos.receiptUrl),
     fecha:
       fechaFirestore instanceof Date &&
       !Number.isNaN(fechaFirestore.getTime())
@@ -62,11 +70,12 @@ export function agregarGasto(data) {
     amount: data.monto,
     category: data.categoria,
     notes: data.notas ?? '',
+    receiptUrl: normalizarReceiptUrl(data.receiptUrl),
     createdAt: serverTimestamp(),
   });
 }
 
-// Solo se modifican estos campos: createdAt no cambia.
+// Solo se modifican estos campos: createdAt y receiptUrl no cambian.
 export function editarGasto(id, data) {
   return updateDoc(doc(db, COLECCION_GASTOS, id), {
     title: data.descripcion,

@@ -1,13 +1,12 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { uploadReceipt } from '../src/services/cloudinary.js';
+import { uploadReceipt, getReceiptThumbnail } from '../src/services/cloudinary.js';
 
 const cloudKey = 'EXPO_PUBLIC_CLOUDINARY_CLOUD_NAME';
 const presetKey = 'EXPO_PUBLIC_CLOUDINARY_UPLOAD_PRESET';
 const originalCloud = process.env[cloudKey];
 const originalPreset = process.env[presetKey];
 const originalFetch = globalThis.fetch;
-const originalFormData = globalThis.FormData;
 const url = 'https://res.cloudinary.com/demo/image/upload/comprobante.png';
 const image = () => new File(['imagen'], 'comprobante.png', { type: 'image/png' });
 
@@ -19,7 +18,6 @@ beforeEach(() => {
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
-  globalThis.FormData = originalFormData;
   for (const [key, value] of [[cloudKey, originalCloud], [presetKey, originalPreset]]) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -41,19 +39,25 @@ test('envía POST multipart con archivo y preset y devuelve secure_url', async (
   assert.equal(await uploadReceipt(file), url);
 });
 
-test('adapta el asset de React Native a un descriptor multipart', async () => {
-  globalThis.FormData = class {
-    fields = new Map();
-    append(key, value) { this.fields.set(key, value); }
-  };
-  globalThis.fetch = async (_, { body }) => {
-    assert.deepEqual(body.fields.get('file'), {
-      uri: 'file:///cache/a.png', name: 'a.png', type: 'image/png',
-    });
-    assert.equal(body.fields.get('upload_preset'), 'expense-tracker');
+test('envía JPEG optimizado como data URI sin leer file:// ni usar descriptores nativos', async () => {
+  let llamadas = 0;
+  const base64 = '/9j/2Q==';
+  globalThis.fetch = async (endpoint, options) => {
+    llamadas++;
+    assert.equal(endpoint, 'https://api.cloudinary.com/v1_1/demo-equipo/image/upload');
+    assert.equal(options.method, 'POST');
+    assert.ok(options.body instanceof FormData);
+    assert.equal(options.body.get('file'), `data:image/jpeg;base64,${base64}`);
+    assert.equal(options.body.get('upload_preset'), 'expense-tracker');
     return Response.json({ secure_url: url });
   };
-  assert.equal(await uploadReceipt({ uri: 'file:///cache/a.png', type: 'image' }), url);
+  assert.equal(await uploadReceipt({ uri: 'file:///cache/a.jpg', base64 }), url);
+  assert.equal(llamadas, 1);
+});
+
+test('rechaza una imagen local sin bytes preparados antes de enviar', async () => {
+  await assert.rejects(uploadReceipt({ uri: 'file:///cache/a.jpg' }), /Volvé a elegir/);
+  await assert.rejects(uploadReceipt({ uri: 'file:///cache/a.jpg', base64: '' }), /Volvé a elegir/);
 });
 
 test('rechaza configuración incompleta antes de hacer una petición', async () => {
@@ -88,4 +92,43 @@ test('rechaza respuestas exitosas sin secure_url válida', async () => {
 test('propaga un error de red', async () => {
   globalThis.fetch = async () => { throw new Error('Sin conexión'); };
   await assert.rejects(uploadReceipt(image()), /Sin conexión/);
+});
+
+test('genera miniatura 200 y detalle 800 sin modificar la URL original', () => {
+  const original = 'https://res.cloudinary.com/demo/image/upload/v123/expense-tracker/receipts/a.jpg';
+  assert.equal(getReceiptThumbnail(original, 200), 'https://res.cloudinary.com/demo/image/upload/w_200,q_auto/v123/expense-tracker/receipts/a.jpg');
+  assert.equal(getReceiptThumbnail(original, 800), 'https://res.cloudinary.com/demo/image/upload/w_800,q_auto/v123/expense-tracker/receipts/a.jpg');
+  assert.equal(original, 'https://res.cloudinary.com/demo/image/upload/v123/expense-tracker/receipts/a.jpg');
+});
+
+test('no modifica URLs ajenas y tolera gastos antiguos sin comprobante', () => {
+  assert.equal(getReceiptThumbnail(undefined, 200), null);
+  assert.equal(getReceiptThumbnail(null, 800), null);
+  assert.equal(getReceiptThumbnail('', 200), null);
+  assert.equal(getReceiptThumbnail('https://example.com/image/upload/a.jpg', 200), 'https://example.com/image/upload/a.jpg');
+  assert.equal(getReceiptThumbnail(url, -1), url);
+});
+
+test('cancela la petición y rechaza una carga bloqueada a los 25 segundos', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let signal;
+  globalThis.fetch = (_, options) => {
+    signal = options.signal;
+    return new Promise(() => {});
+  };
+  const pendiente = uploadReceipt(image());
+  const rechazo = assert.rejects(pendiente, /tardó demasiado/);
+  t.mock.timers.tick(25000);
+  await rechazo;
+  assert.equal(signal.aborted, true);
+});
+
+test('limita también una respuesta cuyo JSON no termina de llegar', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  globalThis.fetch = async () => ({ ok: true, json: () => new Promise(() => {}) });
+  const pendiente = uploadReceipt(image());
+  const rechazo = assert.rejects(pendiente, /tardó demasiado/);
+  await Promise.resolve();
+  t.mock.timers.tick(25000);
+  await rechazo;
 });

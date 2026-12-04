@@ -1,11 +1,13 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 // Botón reutilizable con tres variantes: primario, secundario y enlace.
-export default function Boton({ titulo, onPress, variante = 'primario', estilo }) {
+export default function Boton({ titulo, onPress, variante = 'primario', estilo, disabled = false }) {
   return (
     <Pressable
-      style={[styles.base, styles[variante], estilo]}
+      style={[styles.base, styles[variante], estilo, disabled && styles.deshabilitado]}
       onPress={onPress}
+      disabled={disabled}
+      accessibilityState={{ disabled }}
       accessibilityRole="button"
     >
       <Text style={[styles.textoBase, styles[variante + 'Texto']]}>{titulo}</Text>
@@ -21,6 +23,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: '100%',
   },
+  deshabilitado: { opacity: 0.5 },
   textoBase: { fontSize: 16 },
 
   primario: { backgroundColor: '#2563EB' },
