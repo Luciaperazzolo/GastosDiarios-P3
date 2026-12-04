@@ -1,5 +1,5 @@
 // Política de batería independiente de React Native: fácil de probar sin teléfono.
-export const UMBRAL_BATERIA_BAJA = 90;
+export const UMBRAL_BATERIA_BAJA = 20;
 
 export function estadoBateria(nivel) {
   // -1 significa desconocido; 0 es un porcentaje válido, no un error.
