@@ -18,6 +18,8 @@ import Encabezado from '../components/Encabezado';
 import { useExpenses } from '../context/ExpensesContext';
 import { CATEGORIES, DEFAULT_CATEGORY } from '../data/categories';
 import { useComprobante } from '../hooks/useComprobante';
+import { useBattery } from '../hooks/useBattery';
+import { UMBRAL_BATERIA_BAJA } from '../services/bateria';
 import { uploadReceipt } from '../services/cloudinary';
 
 // El StackNavigator proporciona el objeto navigation directamente.
@@ -25,6 +27,7 @@ export default function FormularioNuevoGasto({ navigation, route }) {
   const { expenses, addExpense, updateExpense } = useExpenses();
   const { isConnected, isInternetReachable } = useNetInfo();
   const [subiendo, setSubiendo] = useState(false);
+  const [verificandoBateria, setVerificandoBateria] = useState(false);
   const [errorSubida, setErrorSubida] = useState(null);
   const [guardado, setGuardado] = useState(false);
   const bloqueoGuardado = useRef(false);
@@ -38,7 +41,7 @@ export default function FormularioNuevoGasto({ navigation, route }) {
   // Evita cerrar el formulario con el gesto, el encabezado o el botón Atrás
   // mientras se espera a Cloudinary. Se libera antes de volver al listado.
   usePreventRemove(subiendo, () => {
-    Alert.alert('Subiendo comprobante…', 'Esperá a que termine la subida.');
+    Alert.alert('Guardando gasto…', 'Esperá a que termine la operación.');
   });
 
   useEffect(() => {
@@ -47,6 +50,7 @@ export default function FormularioNuevoGasto({ navigation, route }) {
 
   // Si llega un id por parámetro, el formulario funciona en modo edición.
   const idEdicion = route.params?.id;
+  const { estado: bateria, comprobarSubida } = useBattery(!idEdicion);
   const gastoEditado = idEdicion
     ? expenses.find((item) => item.id === idEdicion)
     : null;
@@ -105,7 +109,13 @@ export default function FormularioNuevoGasto({ navigation, route }) {
     let receiptUrl = null;
     if (comprobante && !sinComprobante) {
       setSubiendo(true);
+      setVerificandoBateria(true);
       try {
+        // Si la batería es baja, no se llama a Cloudinary ni se crea el gasto.
+        // Reintentar pasa por esta misma comprobación; guardar sin foto la omite.
+        await comprobarSubida();
+        if (!activo.current) return;
+        setVerificandoBateria(false);
         if (isConnected === false || isInternetReachable === false) {
           throw new Error('No hay conexión a Internet.');
         }
@@ -118,6 +128,7 @@ export default function FormularioNuevoGasto({ navigation, route }) {
         if (activo.current) {
           setErrorSubida(error?.message || 'No se pudo subir el comprobante.');
           setSubiendo(false);
+          setVerificandoBateria(false);
           bloqueoGuardado.current = false;
         }
         return; // No se crea ningún gasto hasta que la persona decida.
@@ -203,6 +214,23 @@ export default function FormularioNuevoGasto({ navigation, route }) {
         <View style={styles.seccionComprobante}>
           <Text style={styles.etiqueta}>Comprobante (opcional)</Text>
 
+          <View style={[styles.avisoBateria, bateria?.baja && styles.avisoBateriaBaja]} accessibilityLiveRegion="polite">
+            <Text style={[styles.tituloBateria, bateria?.baja && styles.textoBateriaBaja]}>
+              {bateria === null
+                ? 'Batería: comprobando…'
+                : bateria.disponible ? `Batería: ${bateria.porcentaje}%` : 'Sensor de batería no disponible'}
+            </Text>
+            <Text style={[styles.textoBateria, bateria?.baja && styles.textoBateriaBaja]}>
+              {bateria === null
+                ? 'Se comprobará antes de subir el comprobante.'
+                : !bateria.disponible
+                  ? 'La protección por batería está desactivada. Podés guardar y subir comprobantes normalmente.'
+                  : bateria.baja
+                    ? `Batería baja. No se subirán comprobantes con ${UMBRAL_BATERIA_BAJA}% o menos. Podés guardar sin foto o cargar el dispositivo.`
+                    : `Subida habilitada por batería (más de ${UMBRAL_BATERIA_BAJA}%).`}
+            </Text>
+          </View>
+
           {procesando ? (
             <View style={styles.procesando}>
               <ActivityIndicator color="#2563EB" />
@@ -271,7 +299,7 @@ export default function FormularioNuevoGasto({ navigation, route }) {
         {subiendo ? (
           <View style={styles.filaSubida}>
             <ActivityIndicator color="#FFFFFF" />
-            <Text style={styles.textoBoton}>Subiendo comprobante…</Text>
+            <Text style={styles.textoBoton}>{verificandoBateria ? 'Comprobando batería…' : 'Subiendo comprobante…'}</Text>
           </View>
         ) : (
           <Text style={styles.textoBoton}>{idEdicion ? 'Guardar cambios' : 'Guardar'}</Text>
@@ -330,6 +358,11 @@ const styles = StyleSheet.create({
   textoCategoria: { color: '#374151', fontSize: 14 },
   textoCategoriaSeleccionada: { color: '#FFFFFF', fontWeight: '600' },
   seccionComprobante: { marginBottom: 28 },
+  avisoBateria: { backgroundColor: '#E5E7EB', borderRadius: 10, padding: 12, gap: 4, marginBottom: 12 },
+  avisoBateriaBaja: { backgroundColor: '#FEF3C7' },
+  tituloBateria: { color: '#374151', fontSize: 14, fontWeight: 'bold' },
+  textoBateria: { color: '#374151', fontSize: 13 },
+  textoBateriaBaja: { color: '#92400E' },
   procesando: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -33,3 +33,104 @@ Si Cloudinary recibe la foto pero se pierde la respuesta, o Firestore rechaza el
 7. Grabar un video corto o GIF del flujo foto → Guardar → listado → detalle → visor completo. Usar un ticket ficticio porque las URLs son públicas. Guardar evidencia en `capturas/` según el acuerdo del equipo.
 
 No se declara realizada ninguna prueba física ni se incluye evidencia simulada. El equipo debe completar las validaciones con sus cuentas y dispositivo.
+
+## Sensor — batería (React Native)
+
+### Elección y uso
+
+El equipo eligió la capacidad de consultar la batería del dispositivo para evitar
+transferir comprobantes con poca carga. No se reduce la calidad de las imágenes:
+se conserva exactamente la optimización anterior y la carga a Cloudinary.
+
+Se considera batería baja un porcentaje entero mostrado de **20% o menos**
+(nivel de 0 a 1 convertido a porcentaje y redondeado). Con 21% o más se permite
+la subida si hay conexión. El umbral es una decisión de implementación, no un
+valor impuesto por la consigna. Se aplica también cuando el dispositivo está
+cargando hasta que supere el umbral; no se confunde con el modo ahorro de energía.
+
+### Investigación y API utilizada
+
+Se utiliza `expo-battery` (~57.0.3, versión recomendada por la documentación
+para Expo SDK 57), incluida en Expo Go. Instalar en la raíz del proyecto:
+
+```sh
+npx expo install expo-battery
+```
+
+Se utiliza `Battery.isAvailableAsync()` para detectar disponibilidad y
+`Battery.getBatteryLevelAsync()` para obtener el nivel (0–1; -1 si se desconoce).
+No se necesita solicitar permisos de ejecución de Android o iOS para leer este
+nivel. No se añade ningún permiso en `app.json` ni se muestra un diálogo de
+permisos. Si el sistema rechaza la lectura o falla el módulo se aplica la misma
+degradación que cuando el sensor no está disponible. La cámara conserva sus
+permisos y explicaciones just-in-time previos.
+
+Referencias oficiales consultadas:
+
+- Expo SDK 57: https://docs.expo.dev/versions/v57.0.0/sdk/battery/
+
+### Implementación y degradación elegante
+
+`src/hooks/useBattery.js` encapsula el acceso a la API nativa, la consulta
+inicial, la actualización al volver a la pantalla o al primer plano y la
+actualización cada 30 segundos mientras la pantalla está enfocada y activa.
+Android no garantiza notificaciones de todos los cambios de porcentaje. Por eso
+se realiza una consulta nueva antes de cada intento de subida. El hook retira
+la suscripción de AppState y el intervalo al salir de la pantalla.
+`src/services/bateria.js` normaliza las lecturas, define el umbral y verifica si
+se permite la subida. El formulario no usa directamente `expo-battery`.
+
+- En Nuevo gasto, debajo de Comprobante (opcional), aparece el porcentaje y
+  si la protección permite subir. Con batería baja se muestra un aviso ámbar.
+- Guardar con foto comprueba nuevamente la batería antes de llamar a
+  `uploadReceipt()`. Si está baja no se hace la petición a Cloudinary ni se
+  crea el gasto; se mantienen los campos y la foto. El aviso ofrece Reintentar
+  (volver a consultar el nivel) o Guardar sin comprobante (`receiptUrl: null`).
+  También se puede quitar la imagen. No se guarda automáticamente sin foto.
+- Guardar sin imagen y editar un gasto existente no dependen de la batería.
+  No se cancela una subida ya iniciada si el nivel cambia durante ella.
+- Cuando el sensor no está disponible, devuelve un valor inválido o falla,
+  se informa que la protección está desactivada. La persona puede seguir
+  guardando y subiendo comprobantes con conexión. La lectura tiene un límite
+  de 3 segundos, independiente de los 25 segundos de la subida a Cloudinary.
+- No se persiste el nivel de batería ni se envía a Firebase o Cloudinary.
+  Se conserva el manejo offline y el modelo de gastos del Sprint 4.
+
+### Compatibilidad
+
+La compatibilidad de las plataformas se describe según las capacidades de
+`expo-battery`. Las pruebas automatizadas verifican la lógica con lecturas
+simuladas, sin depender del hardware.
+
+| Dispositivo / entorno | Compatibilidad según la API |
+| --- | --- |
+| Android físico con Expo Go SDK 57 | Lectura del nivel de batería y bloqueo de subida |
+| iOS físico con Expo Go SDK 57 | Lectura del nivel de batería y bloqueo de subida |
+| Emulador Android | Lectura del nivel simulado por el emulador |
+| Simulador iOS | Sensor no disponible; la aplicación mantiene su funcionamiento normal |
+
+### Pruebas automatizadas
+
+El comando `npm run test:bateria` ejecuta las nueve pruebas de la lógica del
+sensor. Se comprueba la normalización del nivel de batería, el umbral del 20%,
+la disponibilidad del sensor, los errores de lectura y el comportamiento al
+consultar nuevamente el nivel antes de una subida.
+
+| Conjunto de pruebas | Resultado en el entorno de desarrollo |
+| --- | --- |
+| Sensor de batería | 9 de 9 aprobadas |
+| Servicio de Cloudinary | 13 de 13 aprobadas |
+| Total | 22 de 22 aprobadas |
+
+### Comportamiento del sensor
+
+| Situación | Comportamiento implementado |
+| --- | --- |
+| Batería superior al 20% y conexión disponible | Permite subir el comprobante y guardar el gasto |
+| Batería del 20% o menos | Bloquea la subida y muestra el aviso de batería baja |
+| Reintento con batería baja | Conserva el bloqueo, los datos y la imagen seleccionada |
+| Reintento con batería superior al 20% | Permite la subida si hay conexión |
+| Guardar sin comprobante | Guarda el gasto con `receiptUrl: null`, independientemente de la batería |
+| Edición de un gasto existente | Conserva el comprobante anterior y permite modificar los datos |
+| Sensor no disponible o lectura rechazada | Desactiva la protección por batería e informa a la persona usuaria |
+| Sin conexión a Internet | Mantiene el manejo de errores de conexión de Cloudinary |
