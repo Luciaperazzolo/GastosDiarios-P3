@@ -7,6 +7,7 @@ import Encabezado from '../components/Encabezado';
 import { useExpenses } from '../context/ExpensesContext';
 import { RUTAS } from '../navigation/rutas';
 import { formatearFecha, formatearMonto } from '../utils/formato';
+import EditorComprobante from '../components/EditorComprobante';
 
 // Muestra el detalle de un gasto: recibe solo el id y lo busca en el Context.
 export default function PantallaDetalleGasto({ route, navigation }) {
@@ -71,6 +72,8 @@ export default function PantallaDetalleGasto({ route, navigation }) {
           </Modal>
         </View>
       )}
+      {/* Bonus US #6: agregar, cambiar o quitar comprobante */}
+      <EditorComprobante gasto={gasto} />
       <Pressable
         style={styles.botonEditar}
         onPress={() => navigation.navigate(RUTAS.FORMULARIO, { id: gasto.id })}

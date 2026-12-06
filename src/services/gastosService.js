@@ -88,3 +88,16 @@ export function editarGasto(id, data) {
 export function eliminarGasto(id) {
   return deleteDoc(doc(db, COLECCION_GASTOS, id));
 }
+
+//Bonus US #6, actualizar solo el comprobante.
+export function actualizarComprobante(id, receiptUrl) {
+  if (
+    receiptUrl !== null && (typeof receiptUrl !== 'string' || !receiptUrl.trim().startsWith('https://'))
+  ) {
+    throw new Error('La URL del comprobante debe ser HTTPS o null.');
+  }
+
+  return updateDoc(doc(db, COLECCION_GASTOS, id), {
+    receiptUrl: normalizarReceiptUrl(receiptUrl),
+  });
+}

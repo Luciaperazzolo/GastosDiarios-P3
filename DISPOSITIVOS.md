@@ -134,3 +134,51 @@ consultar nuevamente el nivel antes de una subida.
 | Edición de un gasto existente | Conserva el comprobante anterior y permite modificar los datos |
 | Sensor no disponible o lectura rechazada | Desactiva la protección por batería e informa a la persona usuaria |
 | Sin conexión a Internet | Mantiene el manejo de errores de conexión de Cloudinary |
+
+## Bonus — User Story #6: Cambiar o quitar un comprobante
+
+### Funcionalidad implementada
+
+Implementamos la posibilidad de agregar, reemplazar o quitar el comprobante de un gasto que ya estaba guardado.
+
+Desde la pantalla de detalle, la persona usuaria puede abrir el editor de comprobantes, seleccionar una nueva imagen desde la cámara o la galería y guardarla en Cloudinary.
+
+La nueva URL se actualiza en Firestore mediante `updateReceipt()`, sin modificar el monto, la categoría, las notas ni la fecha del gasto.
+
+También se puede quitar el comprobante, estableciendo `receiptUrl: null`, sin eliminar el gasto.
+
+### Pruebas realizadas
+
+Se realizaron tres pruebas en la aplicación:
+
+1. **Reemplazar comprobante:** se seleccionó una imagen nueva y se comprobó que reemplazó a la anterior.
+2. **Quitar comprobante:** se quitó la imagen y se comprobó que el gasto continuó existiendo.
+3. **Agregar comprobante:** se agregó una imagen a un gasto que no tenía comprobante y se verificó que funcionó correctamente.
+
+**Resultado:** las tres pruebas funcionaron correctamente.
+
+### Limitación
+
+Al reemplazar o quitar un comprobante, se actualiza su asociación en Firestore, pero la imagen anterior no se elimina automáticamente de Cloudinary.
+
+### Evidencias
+1. **Reemplazar comprobante:**
+![alt text](<Gasto sin conexión resaltado en rojo.png>)
+![alt text](<Comprobante resaltado en rojo.png>)
+![alt text](<Editar comprobante con nueva foto.png>)
+![alt text](<Confirmación de comprobante actualizado.png>)
+
+2. **Quitar comprobante:** 
+![alt text](<Inicio de prueba_ quitar comprobante.png>)
+![alt text](<Quitar comprobante actual.png>)
+![alt text](<Anotación para quitar comprobante.png>)
+![alt text](<Confirmación de comprobante eliminado.png>)
+![alt text](<Comprobante eliminado correctamente.png>)
+
+3. **Agregar comprobante:**
+![alt text](<Anotación del gasto seleccionado.png>)
+![alt text](<Detalle del gasto_ agregar comprobante.png>)
+![alt text](<Elegir de la galería.png>)
+![alt text](<Editar comprobante con guía visual.png>)
+![alt text](<Confirmación de comprobante actualizado..png>)
+![alt text](<Listado de gastos con comprobante destacado.png>)
