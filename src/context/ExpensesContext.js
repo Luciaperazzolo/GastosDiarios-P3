@@ -11,6 +11,7 @@ import {
   editarGasto,
   eliminarGasto,
   escucharGastos,
+  actualizarComprobante,
 } from '../services/gastosService';
 
 // Context que comparte los gastos y ajustes entre las pantallas.
@@ -43,7 +44,7 @@ export function ExpensesProvider({ children }) {
     settingsLoaded && firestoreLoaded && !errorCarga;
 
   // --------------------------------------------------
-  // 0. AUTENTICACIÓN ANÓNIMA
+  // AUTENTICACIÓN ANÓNIMA
   // --------------------------------------------------
   useEffect(() => {
     let activo = true;
@@ -59,7 +60,7 @@ export function ExpensesProvider({ children }) {
   }, [intentoCarga]);
 
   // --------------------------------------------------
-  // 1. HIDRATACIÓN DE AJUSTES CON ASYNCSTORAGE
+  // HIDRATACIÓN DE AJUSTES CON ASYNCSTORAGE
   // --------------------------------------------------
   useEffect(() => {
     let activo = true;
@@ -89,7 +90,7 @@ export function ExpensesProvider({ children }) {
   }, [intentoCarga]);
 
   // --------------------------------------------------
-  // 2. ESCUCHAR LOS GASTOS DESDE FIRESTORE
+  // ESCUCHAR LOS GASTOS DESDE FIRESTORE
   // --------------------------------------------------
   useEffect(() => {
     let activo = true;
@@ -125,7 +126,7 @@ export function ExpensesProvider({ children }) {
   }, [intentoCarga]);
 
   // --------------------------------------------------
-  // 3. GUARDAR LOS AJUSTES EN ASYNCSTORAGE
+  // GUARDAR LOS AJUSTES EN ASYNCSTORAGE
   // --------------------------------------------------
   useEffect(() => {
     // Esperamos a que termine la hidratación de los ajustes
@@ -144,7 +145,7 @@ export function ExpensesProvider({ children }) {
   }, [settings, settingsLoaded]);
 
   // --------------------------------------------------
-  // 4. AGREGAR UN GASTO EN FIRESTORE
+  // AGREGAR UN GASTO EN FIRESTORE
   // --------------------------------------------------
   const addExpense = (data) => {
     // No esperamos la respuesta del servidor para cerrar
@@ -160,7 +161,7 @@ export function ExpensesProvider({ children }) {
   };
 
   // --------------------------------------------------
-  // 5. ELIMINAR UN GASTO DE FIRESTORE
+  // ELIMINAR UN GASTO DE FIRESTORE
   // --------------------------------------------------
   const removeExpense = (id) => {
     eliminarGasto(id).catch((error) => {
@@ -174,7 +175,7 @@ export function ExpensesProvider({ children }) {
   };
 
   // --------------------------------------------------
-  // 5.1 EDITAR UN GASTO EN FIRESTORE
+  // EDITAR UN GASTO EN FIRESTORE
   // --------------------------------------------------
   const updateExpense = (id, data) => {
     // Igual que al agregar, no esperamos al servidor para
@@ -190,7 +191,7 @@ export function ExpensesProvider({ children }) {
   };
 
   // --------------------------------------------------
-  // 6. ACTUALIZAR LOS AJUSTES
+  // ACTUALIZAR LOS AJUSTES
   // --------------------------------------------------
   const updateSettings = (cambios) => {
     setSettings((actuales) => ({
@@ -208,8 +209,13 @@ export function ExpensesProvider({ children }) {
     setIntentoCarga((actual) => actual + 1);
   };
 
+  // Bonus US #6, actualizar el comprobante de un gasto existente.
+  const updateReceipt = (id, receiptUrl) => {
+    return actualizarComprobante(id, receiptUrl);
+  };
+
   // --------------------------------------------------
-  // 7. COMPARTIR LOS DATOS CON LAS PANTALLAS
+  // COMPARTIR LOS DATOS CON LAS PANTALLAS
   // --------------------------------------------------
   return (
     <ExpensesContext.Provider
@@ -219,6 +225,7 @@ export function ExpensesProvider({ children }) {
         addExpense,
         removeExpense,
         updateExpense,
+        updateReceipt,
         settings,
         updateSettings,
         errorCarga,

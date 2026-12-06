@@ -6,7 +6,7 @@ import { optimizarImagen } from '../services/imagenes';
 // Encapsula la cámara, la galería, los permisos y la optimización
 // del comprobante, para que la pantalla no use expo-image-picker.
 export function useComprobante() {
-  // { uri, width, height, pesoOriginal, pesoOptimizado, origen }
+  // { uri, base64, width, height, pesoOriginal, pesoOptimizado, origen }
   // origen: 'camara' o 'galeria'. null si no hay comprobante.
   const [comprobante, setComprobante] = useState(null);
   const [procesando, setProcesando] = useState(false);

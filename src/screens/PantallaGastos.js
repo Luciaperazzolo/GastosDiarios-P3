@@ -2,6 +2,8 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Encabezado from '../components/Encabezado';
+import ImagenComprobante from '../components/ImagenComprobante';
+import { getReceiptThumbnail } from '../services/cloudinary';
 import { RUTAS } from '../navigation/rutas';
 import { useExpenses } from '../context/ExpensesContext';
 import { getCategory } from '../data/categories';
@@ -33,6 +35,7 @@ export default function PantallaGastos({ navigation }) {
         }
         renderItem={({ item }) => {
         const estiloCategoria = getCategory(item.categoria);
+        const miniatura = getReceiptThumbnail(item.receiptUrl, 200);
 
     return (
     <Pressable
@@ -56,6 +59,9 @@ export default function PantallaGastos({ navigation }) {
         <View style={styles.detalleGasto}>
           <Text style={styles.nombreGasto}>{item.descripcion}</Text>
           <Text style={styles.categoriaGasto}>{item.categoria || 'Otros'}</Text>
+          {miniatura && (
+            <ImagenComprobante key={miniatura} uri={miniatura} estilo={styles.miniatura} miniatura />
+          )}
         </View>
       </View>
 
@@ -140,6 +146,7 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 4,
   },
+  miniatura: { width: 52, height: 52, borderRadius: 6, backgroundColor: '#E5E7EB', marginTop: 4 },
   categoriaGasto: {
     fontSize: 13,
     color: '#6B7280',
